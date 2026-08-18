@@ -1,0 +1,40 @@
+name: cell-guards
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  root-whitelist:
+    # Nothing may stand on the center. The root holds exactly the four
+    # artifacts + connective machinery. Any other root entry fails the cell.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard the center
+        run: |
+          ALLOWED_FILES="README.md LICENSE.md .gitignore THE-ONE-RULE.md kernel.txt QUESTIONS.md ATTESTATION.md INDEX.md"
+          ALLOWED_DIRS=".github scripts .git"
+          fail=0
+          for entry in * .[!.]*; do
+            [ -e "$entry" ] || continue
+            [ "$entry" = ".github" ] && continue
+            [ "$entry" = ".git" ] && continue
+            if [ -d "$entry" ]; then
+              case " $ALLOWED_DIRS " in *" $entry "*) ;; *) echo "VIOLATION: directory '$entry' stands on the center"; fail=1 ;; esac
+            else
+              case " $ALLOWED_FILES " in *" $entry "*) ;; *) echo "VIOLATION: file '$entry' stands on the center"; fail=1 ;; esac
+            fi
+          done
+          exit $fail
+
+  fetch-and-check:
+    # The center verifies only the relationship: pin equals attested pin.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch and check the corners
+        run: python scripts/fetch_and_check.py
